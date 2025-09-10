@@ -7,5 +7,6 @@ router.post("/verify-otp", authController.verifyOtp); // kiem tra otp
 router.post("/register", authController.setPassword); // Tao tk
 router.post("/login", authController.loginTraditional); // Đang nhap
 router.post("/reset-password", authController.resetPassword); // pass moi
+router.post("/claim-guest", authController.claimGuest); 
 
 module.exports = router;

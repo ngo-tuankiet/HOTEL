@@ -1,23 +1,22 @@
 const prisma = require("../config/prisma.config");
 
-exports.create = order => {
-  return prisma.orders.create({
-    data: order,
+exports.create = async (data) => {
+  return  prisma.orders.create({
+    data,
   });
 };
 
 exports.update = order => {
-  return prisma.orders.update({
-    where: {
-      order_id: order.order_id,
-    },
-    data: {
-      ...order,
-      updated_by: new Date(),
-    },
-  });
+    return prisma.orders.update({
+        where:{
+            order_id : order.order_id,
+        },
+        data: {
+            ...order,
+            updated_by:new Date(),
+        },
+    }) ;
 };
-
 exports.updateByCode = (orderCode, order) => {
   return prisma.orders.update({
     where: {

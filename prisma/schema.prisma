@@ -128,6 +128,7 @@ model room_types {
   base_price       Decimal            @db.Decimal(10, 2)
   created_at       DateTime?          @default(now()) @db.Timestamp(0)
   updated_at       DateTime?          @default(now()) @db.Timestamp(0)
+  is_active      Boolean  @default(true)
   max_adult        Int?
   max_children     Int?
   rooms            rooms[]
@@ -213,11 +214,11 @@ model user_conditions {
 model users {
   user_id       Int         @id @default(autoincrement())
   username      String      @unique(map: "username") @db.VarChar(50)
-  password      String      @db.VarChar(255)
+  password      String?      @db.VarChar(255)
   email         String      @unique(map: "email") @db.VarChar(100)
   first_name    String      @db.VarChar(50)
   last_name     String      @db.VarChar(50)
-  phone_number  String      @db.VarChar(20)
+  phone_number  String      @unique(map: "phone_number") @db.VarChar(20)
   address       String?     @db.Text
   date_of_birth DateTime?   @db.Date
   is_active     Boolean?    @default(true)
@@ -293,6 +294,7 @@ enum bookings_booking_status {
 enum users_role {
   admin
   user
+  guest
 }
 
 enum orders_status {

@@ -4,6 +4,8 @@ const nodemailer = require("nodemailer");
 const db = require("../config/db");
 const EmailOtp = require("../models/EmailOtp");
 require("dotenv").config();
+const UserModel = require("../models/user.model");
+const BookingModel = require("../models/booking.model");
 
 const transporter = nodemailer.createTransport({
   service: "gmail",
@@ -248,4 +250,37 @@ exports.resetPassword = async (req, res) => {
     console.error("Lỗi đặt lại mật khẩu:", error);
     res.status(500).json({ statusCode: 500, message: error.message });
   }
+};
+exports.claimGuest = async (req, res) => {
+  const { email, password, first_name, last_name, phone_number } = req.body;
+
+  if (!email  || !password || !first_name || !last_name || !phone_number)
+    return res.status(400).json({ statusCode: 400, message: "Thiếu thông tin" });
+try {
+ 
+  const user = await UserModel.findGuestByEmail(email);
+  if (!user) return res.status(404).json({ statusCode: 404, message: "Không tìm thấy tài khoản guest" });
+
+  const hasBookings = await BookingModel.countByUserId(user.user_id);
+  if (hasBookings === 0)
+    return res.status(403).json({ statusCode: 403, message: "Bạn chưa từng đặt phòng, không thể nâng cấp" });
+
+  const hashedPassword = await bcrypt.hash(password, 10);
+  await UserModel.upgradeGuestToUser({
+    email,
+    password: hashedPassword,
+    first_name,
+    last_name,
+    phone_number,
+  });
+
+  res.status(200).json({ statusCode: 200, message: "Nâng cấp thành công" }); 
+} catch (error) {
+  console.error("Lỗi nâng cấp tài khoản ", error);
+  return res.status(500).json({
+    statusCode: 500,
+    message: "Lỗi máy chủ",
+  });
+}
+
 };
