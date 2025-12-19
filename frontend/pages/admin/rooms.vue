@@ -34,7 +34,20 @@
 
     <!-- Rooms Table -->
     <div class="card overflow-hidden">
-      <div class="overflow-x-auto">
+      <!-- Loading State -->
+      <div v-if="loading" class="p-12 text-center">
+        <Icon name="mdi:loading" class="text-6xl animate-spin text-primary-600 mx-auto mb-4" />
+        <p class="text-gray-600">Đang tải danh sách phòng...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div v-else-if="rooms.length === 0" class="p-12 text-center">
+        <Icon name="mdi:bed-empty" class="text-6xl text-gray-400 mx-auto mb-4" />
+        <p class="text-gray-600">Chưa có phòng nào</p>
+      </div>
+
+      <!-- Table -->
+      <div v-else class="overflow-x-auto">
         <table class="w-full">
             <thead class="bg-gray-50">
               <tr>
@@ -94,26 +107,26 @@
         
         <form @submit.prevent="handleSubmit" class="space-y-4">
           <div>
-              <label class="block text-sm font-medium mb-1">Số phòng *</label>
+              <label class="block text-sm font-medium mb-1 text-gray-700">Số phòng *</label>
               <input v-model="formData.room_number" type="text" class="input" required />
             </div>
 
             <div>
-              <label class="block text-sm font-medium mb-1">Loại phòng *</label>
+              <label class="block text-sm font-medium mb-1 text-gray-700">Loại phòng *</label>
               <select v-model.number="formData.room_type_id" class="input" required>
-                <option v-for="type in mockRoomTypes" :key="type.room_type_id" :value="type.room_type_id">
+                <option v-for="type in roomTypes" :key="type.room_type_id" :value="type.room_type_id">
                   {{ type.type_name }}
                 </option>
               </select>
             </div>
 
             <div>
-              <label class="block text-sm font-medium mb-1">Tầng *</label>
+              <label class="block text-sm font-medium mb-1 text-gray-700">Tầng *</label>
               <input v-model.number="formData.floor" type="number" class="input" required />
             </div>
 
             <div>
-              <label class="block text-sm font-medium mb-1">Trạng thái</label>
+              <label class="block text-sm font-medium mb-1 text-gray-700">Trạng thái</label>
               <select v-model="formData.status" class="input">
                 <option value="available">Trống</option>
                 <option value="occupied">Đã thuê</option>
@@ -143,8 +156,11 @@
 </template>
 
 <script setup lang="ts">
-const { mockRooms, mockRoomTypes } = useMockData();
+const api = useApi();
 
+const rooms = ref<any[]>([]);
+const roomTypes = ref<any[]>([]);
+const loading = ref(false);
 const searchQuery = ref('');
 const filterStatus = ref('');
 const filterFloor = ref('');
@@ -159,26 +175,58 @@ const formData = reactive({
   is_active: true,
 });
 
+// Fetch rooms from API
+const fetchRooms = async () => {
+  loading.value = true;
+  try {
+    const response: any = await api.adminGetAllRooms();
+    console.log('Rooms response:', response);
+    if (response.statusCode === 200) {
+      rooms.value = response.data?.rooms || response.data || [];
+    }
+  } catch (error) {
+    console.error('Error fetching rooms:', error);
+    alert('Lỗi khi tải danh sách phòng');
+  } finally {
+    loading.value = false;
+  }
+};
+
+// Fetch room types for dropdown
+const fetchRoomTypes = async () => {
+  try {
+    const response: any = await api.adminGetAllRoomTypes();
+    if (response.statusCode === 200) {
+      roomTypes.value = response.data?.room_types || response.data?.roomTypes || [];
+      if (roomTypes.value.length > 0) {
+        formData.room_type_id = roomTypes.value[0].room_type_id;
+      }
+    }
+  } catch (error) {
+    console.error('Error fetching room types:', error);
+  }
+};
+
 const filteredRooms = computed(() => {
-  let rooms = mockRooms;
+  let roomsList = rooms.value;
 
   if (searchQuery.value) {
-    rooms = rooms.filter(r => r.room_number.includes(searchQuery.value));
+    roomsList = roomsList.filter(r => r.room_number.includes(searchQuery.value));
   }
 
   if (filterStatus.value) {
-    rooms = rooms.filter(r => r.status === filterStatus.value);
+    roomsList = roomsList.filter(r => r.status === filterStatus.value);
   }
 
   if (filterFloor.value) {
-    rooms = rooms.filter(r => r.floor === Number(filterFloor.value));
+    roomsList = roomsList.filter(r => r.floor === Number(filterFloor.value));
   }
 
-  return rooms;
+  return roomsList;
 });
 
 const getRoomTypeName = (typeId: number) => {
-  return mockRoomTypes.find(t => t.room_type_id === typeId)?.type_name || 'N/A';
+  return roomTypes.value.find(t => t.room_type_id === typeId)?.type_name || 'N/A';
 };
 
 const getStatusText = (status: string) => {
@@ -202,15 +250,48 @@ const handleEdit = (room: any) => {
   showCreateModal.value = true;
 };
 
-const handleDelete = (room: any) => {
-  if (confirm(`Bạn có chắc muốn xóa phòng ${room.room_number}?`)) {
-    alert('Xóa thành công!');
+const handleDelete = async (room: any) => {
+  if (!confirm(`Bạn có chắc muốn xóa phòng ${room.room_number}?`)) {
+    return;
+  }
+
+  try {
+    const response: any = await api.deleteRoom(room.room_id);
+    if (response.statusCode === 200) {
+      alert('Xóa phòng thành công!');
+      await fetchRooms();
+    } else {
+      alert(response.message || 'Xóa phòng thất bại!');
+    }
+  } catch (error: any) {
+    console.error('Error deleting room:', error);
+    alert(error.data?.message || 'Đã có lỗi xảy ra khi xóa phòng');
   }
 };
 
-const handleSubmit = () => {
-  alert(editingRoom.value ? 'Cập nhật thành công!' : 'Tạo phòng thành công!');
-  closeModal();
+const handleSubmit = async () => {
+  try {
+    let response: any;
+    
+    if (editingRoom.value) {
+      // Update existing room
+      response = await api.updateRoom(editingRoom.value.room_id, formData);
+    } else {
+      // Create new room
+      response = await api.createRoom(formData);
+    }
+
+    if (response.statusCode === 200 || response.statusCode === 201) {
+      alert(editingRoom.value ? 'Cập nhật phòng thành công!' : 'Tạo phòng thành công!');
+      closeModal();
+      await fetchRooms();
+    } else {
+      alert(response.message || 'Thao tác thất bại!');
+    }
+  } catch (error: any) {
+    console.error('Error submitting room:', error);
+    alert(error.data?.message || 'Đã có lỗi xảy ra');
+  }
 };
 
 const closeModal = () => {
@@ -224,6 +305,12 @@ const closeModal = () => {
     is_active: true,
   });
 };
+
+// Fetch data on mount
+onMounted(async () => {
+  await fetchRoomTypes();
+  await fetchRooms();
+});
 
 definePageMeta({
   layout: 'admin',

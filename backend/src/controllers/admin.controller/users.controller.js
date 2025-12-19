@@ -145,7 +145,7 @@ const user_id = parseInt(req.params.id);
   where: { email: email }
 });
 
-    if (emailExit) {
+    if (emailExit && emailExit.user_id !== user_id) {
         return res.status(400).json({
         statusCode: 400,
         message: "Email đã tồn tại",
@@ -156,7 +156,7 @@ if (phone_number) {
     const phoneExit = await prisma.users.findFirst({
         where :{ phone_number}
     });
-    if (phoneExit) {
+    if (phoneExit && phoneExit.user_id !== user_id) {
         return res.status(400).json({
         statusCode: 400,
         message: "Số điện thoại đã tồn tại",

@@ -6,12 +6,31 @@ export const useApi = () => {
   const authStore = useAuthStore();
 
   const apiCall = async (endpoint: string, options: any = {}) => {
-    const headers: any = {
-      'Content-Type': 'application/json',
-      ...options.headers,
-    };
+    const headers: any = {};
 
-    // Thêm token nếu có
+    // Xử lý Content-Type
+    const hasContentType = options.headers && 'Content-Type' in options.headers;
+    if (hasContentType && options.headers['Content-Type'] === undefined) {
+      // Explicitly set to undefined - skip Content-Type (để browser tự set cho FormData)
+      // Don't add Content-Type header
+    } else if (hasContentType) {
+      // Có set Content-Type với giá trị cụ thể
+      headers['Content-Type'] = options.headers['Content-Type'];
+    } else {
+      // Mặc định là JSON
+      headers['Content-Type'] = 'application/json';
+    }
+
+    // Merge các headers khác (ngoại trừ Content-Type đã xử lý)
+    if (options.headers) {
+      Object.keys(options.headers).forEach(key => {
+        if (key !== 'Content-Type') {
+          headers[key] = options.headers[key];
+        }
+      });
+    }
+
+    // Thêm token nếu có (luôn luôn thêm)
     if (authStore.token) {
       headers.Authorization = `Bearer ${authStore.token}`;
     }
@@ -111,6 +130,19 @@ export const useApi = () => {
       method: 'GET',
     }),
 
+    // User APIs
+    getMyBookings: () => apiCall('/user/bookings', {
+      method: 'GET',
+    }),
+
+    getMyBookingById: (id: number) => apiCall(`/user/bookings/${id}`, {
+      method: 'GET',
+    }),
+
+    cancelMyBooking: (id: number) => apiCall(`/user/bookings/${id}/cancel`, {
+      method: 'PATCH',
+    }),
+
     // Admin APIs
     getAllUsers: () => apiCall('/admin/users', {
       method: 'GET',
@@ -153,6 +185,29 @@ export const useApi = () => {
       method: 'DELETE',
     }),
 
+    // Admin Rooms
+    adminGetAllRooms: () => apiCall('/admin/rooms', {
+      method: 'GET',
+    }),
+
+    getRoomById: (id: number) => apiCall(`/admin/rooms/${id}`, {
+      method: 'GET',
+    }),
+
+    createRoom: (data: any) => apiCall('/admin/rooms', {
+      method: 'POST',
+      body: data,
+    }),
+
+    updateRoom: (id: number, data: any) => apiCall(`/admin/rooms/${id}`, {
+      method: 'PUT',
+      body: data,
+    }),
+
+    deleteRoom: (id: number) => apiCall(`/admin/rooms/${id}`, {
+      method: 'DELETE',
+    }),
+
     // Admin Bookings
     getAllBookings: (status?: string) => {
       const query = status ? `?status=${status}` : '';
@@ -167,7 +222,12 @@ export const useApi = () => {
 
     updateBookingStatus: (id: number, status: string) => apiCall(`/admin/bookings/${id}/status`, {
       method: 'PATCH',
-      body: { status },
+      body: { booking_status: status },
+    }),
+
+    updatePaymentStatus: (bookingId: number, status: string) => apiCall(`/admin/bookings/${bookingId}/payment-status`, {
+      method: 'PATCH',
+      body: { payment_status: status },
     }),
 
     getBookingStats: () => apiCall('/admin/bookings/stats', {
@@ -213,5 +273,28 @@ export const useApi = () => {
         method: 'GET',
       });
     },
+
+    // Room Type Images APIs
+    getRoomTypeImages: (roomTypeId: number) => apiCall(`/room-types/${roomTypeId}/images`, {
+      method: 'GET',
+    }),
+
+    uploadRoomTypeImages: (roomTypeId: number, formData: FormData) => apiCall(`/room-types/${roomTypeId}/images`, {
+      method: 'POST',
+      body: formData,
+      headers: {
+        // Remove Content-Type to let browser set it with boundary for FormData
+        'Content-Type': undefined,
+      },
+    }),
+
+    deleteRoomTypeImage: (imageId: number) => apiCall(`/room-type-images/${imageId}`, {
+      method: 'DELETE',
+    }),
+
+    setPrimaryRoomTypeImage: (roomTypeId: number, imageId: number) => apiCall(`/room-types/${roomTypeId}/images/set-primary`, {
+      method: 'PUT',
+      body: { imageId },
+    }),
   };
 };

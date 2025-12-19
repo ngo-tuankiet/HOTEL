@@ -57,6 +57,18 @@ exports.findAllWithDetails = async (status) => {
   });
 };
 
+exports.findByUserId = async (userId) => {
+  return await prisma.bookings.findMany({
+    where: { user_id: userId },
+    include: {
+      room: { include: { room_type: true } },
+      order: true,
+      booking_services: { include: { service: true } },
+    },
+    orderBy: { created_at: "desc" },
+  });
+};
+
 exports.findByIdWithDetails = async (id) => {
   return await prisma.bookings.findUnique({
     where: { booking_id: parseInt(id) },

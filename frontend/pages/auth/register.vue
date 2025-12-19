@@ -8,8 +8,7 @@
       </div>
 
       <div class="card p-8">
-        <!-- Step 1: Send OTP -->
-        <form v-if="step === 1" @submit.prevent="handleSendOtp" class="space-y-4">
+        <form @submit.prevent="handleRegister" class="space-y-4">
           <div>
             <label class="block text-sm font-medium mb-1">Email</label>
             <input 
@@ -21,52 +20,6 @@
             />
           </div>
 
-          <div v-if="error" class="bg-red-50 text-red-600 p-3 rounded-lg text-sm">
-            {{ error }}
-          </div>
-
-          <button type="submit" class="btn btn-primary w-full" :disabled="loading">
-            <span v-if="loading">Đang gửi...</span>
-            <span v-else>Gửi mã OTP</span>
-          </button>
-        </form>
-
-        <!-- Step 2: Verify OTP -->
-        <form v-else-if="step === 2" @submit.prevent="handleVerifyOtp" class="space-y-4">
-          <div class="text-center mb-4">
-            <p class="text-sm text-gray-600">
-              Mã OTP đã được gửi đến email: <strong>{{ form.email }}</strong>
-            </p>
-          </div>
-
-          <div>
-            <label class="block text-sm font-medium mb-1">Mã OTP</label>
-            <input 
-              v-model="form.otp" 
-              type="text" 
-              class="input text-center text-2xl tracking-widest"
-              placeholder="000000"
-              maxlength="6"
-              required
-            />
-          </div>
-
-          <div v-if="error" class="bg-red-50 text-red-600 p-3 rounded-lg text-sm">
-            {{ error }}
-          </div>
-
-          <button type="submit" class="btn btn-primary w-full" :disabled="loading">
-            <span v-if="loading">Đang xác thực...</span>
-            <span v-else">Xác thực OTP</span>
-          </button>
-
-          <button type="button" @click="step = 1" class="btn btn-secondary w-full">
-            Gửi lại OTP
-          </button>
-        </form>
-
-        <!-- Step 3: Complete Registration -->
-        <form v-else-if="step === 3" @submit.prevent="handleRegister" class="space-y-4">
           <div class="grid grid-cols-2 gap-4">
             <div>
               <label class="block text-sm font-medium mb-1">Họ</label>
@@ -74,6 +27,7 @@
                 v-model="form.last_name" 
                 type="text" 
                 class="input"
+                placeholder="Nguyễn"
                 required
               />
             </div>
@@ -83,6 +37,7 @@
                 v-model="form.first_name" 
                 type="text" 
                 class="input"
+                placeholder="Văn A"
                 required
               />
             </div>
@@ -126,9 +81,13 @@
             {{ error }}
           </div>
 
+          <div v-if="success" class="bg-green-50 text-green-600 p-3 rounded-lg text-sm">
+            {{ success }}
+          </div>
+
           <button type="submit" class="btn btn-primary w-full" :disabled="loading">
             <span v-if="loading">Đang đăng ký...</span>
-            <span v-else>Hoàn tất đăng ký</span>
+            <span v-else>Đăng ký</span>
           </button>
         </form>
 
@@ -147,11 +106,10 @@
 
 <script setup lang="ts">
 const router = useRouter();
+const api = useApi();
 
-const step = ref(1);
 const form = reactive({
   email: '',
-  otp: '',
   first_name: '',
   last_name: '',
   phone_number: '',
@@ -161,57 +119,51 @@ const form = reactive({
 
 const loading = ref(false);
 const error = ref('');
-
-const handleSendOtp = async () => {
-  loading.value = true;
-  error.value = '';
-
-  try {
-    // Mock API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    step.value = 2;
-  } catch (e: any) {
-    error.value = e.message || 'Đã có lỗi xảy ra';
-  } finally {
-    loading.value = false;
-  }
-};
-
-const handleVerifyOtp = async () => {
-  loading.value = true;
-  error.value = '';
-
-  try {
-    // Mock API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    if (form.otp.length === 6) {
-      step.value = 3;
-    } else {
-      error.value = 'Mã OTP không hợp lệ';
-    }
-  } catch (e: any) {
-    error.value = e.message || 'Đã có lỗi xảy ra';
-  } finally {
-    loading.value = false;
-  }
-};
+const success = ref('');
 
 const handleRegister = async () => {
   loading.value = true;
   error.value = '';
+  success.value = '';
 
+  // Validate password match
   if (form.password !== form.confirmPassword) {
     error.value = 'Mật khẩu xác nhận không khớp';
     loading.value = false;
     return;
   }
 
+  // Validate password length
+  if (form.password.length < 6) {
+    error.value = 'Mật khẩu phải có ít nhất 6 ký tự';
+    loading.value = false;
+    return;
+  }
+
   try {
-    // Mock API call
-    await new Promise(resolve => setTimeout(resolve, 1000));
-    router.push('/auth/login');
+    const response = await api.register({
+      email: form.email,
+      first_name: form.first_name,
+      last_name: form.last_name,
+      phone_number: form.phone_number,
+      password: form.password,
+    });
+
+    console.log('Register response:', response);
+
+    if (response.statusCode === 200) {
+      success.value = 'Đăng ký thành công! Đang chuyển đến trang đăng nhập...';
+      
+      // Redirect to login after 2 seconds
+      setTimeout(() => {
+        router.push('/auth/login');
+      }, 2000);
+    } else {
+      error.value = response.message || 'Đăng ký thất bại';
+    }
   } catch (e: any) {
-    error.value = e.message || 'Đã có lỗi xảy ra';
+    console.error('Register error:', e);
+    error.value = e.data?.message || e.message || 'Đã có lỗi xảy ra';
   } finally {
     loading.value = false;
   }

@@ -67,6 +67,7 @@
                   <th class="px-4 py-3 text-left text-sm font-semibold">Check-in</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold">Check-out</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold">Tổng tiền</th>
+                  <th class="px-4 py-3 text-left text-sm font-semibold">Thanh toán</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold">Trạng thái</th>
                   <th class="px-4 py-3 text-left text-sm font-semibold">Thao tác</th>
                 </tr>
@@ -87,6 +88,38 @@
                   <td class="px-4 py-3">{{ formatDate(booking.check_in_date) }}</td>
                   <td class="px-4 py-3">{{ formatDate(booking.check_out_date) }}</td>
                   <td class="px-4 py-3 font-semibold">{{ formatPrice(booking.total_price) }}</td>
+                  <td class="px-4 py-3">
+                    <div class="text-xs">
+                      <span 
+                        v-if="booking.order?.payment_method === 'online'"
+                        class="px-2 py-1 bg-blue-100 text-blue-800 rounded-full font-medium"
+                      >
+                        Online {{ booking.order?.payment_percentage }}%
+                      </span>
+                      <span 
+                        v-else
+                        class="px-2 py-1 bg-gray-100 text-gray-800 rounded-full font-medium"
+                      >
+                        Tại khách sạn
+                      </span>
+                      <div v-if="booking.order" class="mt-1">
+                        <select 
+                          v-model="booking.order.payment_status" 
+                          @change="updatePaymentStatus(booking)"
+                          class="text-xs px-2 py-1 rounded border font-medium"
+                          :class="{
+                            'bg-green-100 text-green-800 border-green-300': booking.order.payment_status === 'paid',
+                            'bg-yellow-100 text-yellow-800 border-yellow-300': booking.order.payment_status === 'pending',
+                            'bg-red-100 text-red-800 border-red-300': booking.order.payment_status === 'failed'
+                          }"
+                        >
+                          <option value="pending">Chờ thanh toán</option>
+                          <option value="paid">Đã thanh toán</option>
+                          <option value="failed">Thanh toán thất bại</option>
+                        </select>
+                      </div>
+                    </div>
+                  </td>
                   <td class="px-4 py-3">
                     <select 
                       v-model="booking.booking_status" 
@@ -174,8 +207,61 @@
             </div>
 
             <div class="border-t pt-4">
-              <p class="text-sm text-gray-600">Tổng tiền</p>
-              <p class="text-2xl font-bold text-primary-600">{{ formatPrice(selectedBooking.total_price) }}</p>
+              <h3 class="font-bold mb-3">Thông tin thanh toán</h3>
+              <div class="grid grid-cols-2 gap-4 mb-3">
+                <div>
+                  <p class="text-sm text-gray-600">Hình thức thanh toán</p>
+                  <p class="font-semibold">
+                    <span 
+                      v-if="selectedBooking.order?.payment_method === 'online'"
+                      class="px-3 py-1 bg-blue-100 text-blue-800 rounded-full text-sm"
+                    >
+                      Thanh toán online {{ selectedBooking.order?.payment_percentage }}%
+                    </span>
+                    <span 
+                      v-else
+                      class="px-3 py-1 bg-gray-100 text-gray-800 rounded-full text-sm"
+                    >
+                      Thanh toán tại khách sạn
+                    </span>
+                  </p>
+                </div>
+                <div>
+                  <p class="text-sm text-gray-600">Trạng thái thanh toán</p>
+                  <p class="font-semibold">
+                    <span 
+                      class="px-3 py-1 rounded-full text-sm"
+                      :class="{
+                        'bg-green-100 text-green-800': selectedBooking.order?.payment_status === 'paid',
+                        'bg-yellow-100 text-yellow-800': selectedBooking.order?.payment_status === 'pending',
+                        'bg-red-100 text-red-800': selectedBooking.order?.payment_status === 'failed'
+                      }"
+                    >
+                      {{ getPaymentStatusText(selectedBooking.order?.payment_status) }}
+                    </span>
+                  </p>
+                </div>
+              </div>
+              <div v-if="selectedBooking.order?.payment_method === 'online'" class="bg-blue-50 p-3 rounded mb-3">
+                <div class="text-sm space-y-1">
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">Đã thanh toán online:</span>
+                    <span class="font-semibold text-blue-700">
+                      {{ formatPrice(selectedBooking.total_price * (selectedBooking.order.payment_percentage / 100)) }}
+                    </span>
+                  </div>
+                  <div class="flex justify-between">
+                    <span class="text-gray-600">Còn lại thanh toán tại khách sạn:</span>
+                    <span class="font-semibold text-orange-700">
+                      {{ formatPrice(selectedBooking.total_price * (1 - selectedBooking.order.payment_percentage / 100)) }}
+                    </span>
+                  </div>
+                </div>
+              </div>
+              <div class="border-t pt-3">
+                <p class="text-sm text-gray-600">Tổng tiền</p>
+                <p class="text-2xl font-bold text-primary-600">{{ formatPrice(selectedBooking.total_price) }}</p>
+              </div>
             </div>
           </div>
         </div>
@@ -268,7 +354,7 @@ const fetchBookings = async () => {
         booking_status: b.booking_status,
         special_requests: b.special_requests,
         services: b.booking_services || [],
-        order_id: b.order?.order_id || null,
+        order: b.order || null,
       }));
     } else {
       error.value = response.message || 'Lỗi khi tải dữ liệu';
@@ -300,6 +386,25 @@ const updateBookingStatus = async (booking: any) => {
   }
 };
 
+const updatePaymentStatus = async (booking: any) => {
+  try {
+    const api = useApi();
+    const response: any = await api.updatePaymentStatus(booking.booking_id, booking.order.payment_status);
+    
+    if (response.statusCode === 200) {
+      // Update successful
+      await fetchBookings(); // Refresh list
+    } else {
+      alert(response.message || 'Lỗi khi cập nhật trạng thái thanh toán');
+      await fetchBookings(); // Refresh to restore original status
+    }
+  } catch (e: any) {
+    console.error('Error updating payment status:', e);
+    alert(e.data?.message || 'Lỗi khi cập nhật trạng thái thanh toán');
+    await fetchBookings(); // Refresh to restore original status
+  }
+};
+
 const viewBookingDetail = (booking: any) => {
   selectedBooking.value = booking;
 };
@@ -321,6 +426,15 @@ const formatPrice = (price: number) => {
 
 const formatDate = (date: string) => {
   return new Date(date).toLocaleDateString('vi-VN');
+};
+
+const getPaymentStatusText = (status: string) => {
+  const statusMap: Record<string, string> = {
+    paid: 'Đã thanh toán',
+    pending: 'Chờ thanh toán',
+    failed: 'Thanh toán thất bại',
+  };
+  return statusMap[status] || 'Chưa rõ';
 };
 
 onMounted(() => {

@@ -9,6 +9,10 @@ exports.getAllBookings = async (req, res) => {
     
     const bookings = await BookingModel.findAllWithDetails(status);
 
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+
     return res.status(200).json({
       statusCode: 200,
       message: "Lấy danh sách booking thành công",
@@ -38,6 +42,10 @@ exports.getBookingById = async (req, res) => {
       });
     }
 
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+
     return res.status(200).json({
       statusCode: 200,
       message: "Lấy thông tin booking thành công",
@@ -66,7 +74,54 @@ exports.updateBookingStatus = async (req, res) => {
       });
     }
 
+    // Lấy thông tin booking để biết room_id
+    const booking = await BookingModel.findByIdWithDetails(id);
+    if (!booking) {
+      return res.status(404).json({
+        statusCode: 404,
+        message: "Không tìm thấy booking",
+        data: null,
+      });
+    }
+
+    // Update booking status
     const updated = await BookingModel.updateStatus(id, booking_status);
+
+    // Update room status based on booking status
+    const { PrismaClient } = require('@prisma/client');
+    const prisma = new PrismaClient();
+
+    try {
+      let roomStatus = null;
+      
+      switch(booking_status) {
+        case 'confirmed':
+          // Khi xác nhận đặt phòng, đánh dấu phòng là đã thuê
+          roomStatus = 'occupied';
+          break;
+        case 'checked_in':
+          // Khi khách nhận phòng
+          roomStatus = 'occupied';
+          break;
+        case 'checked_out':
+          // Khi khách trả phòng, phòng trống
+          roomStatus = 'available';
+          break;
+        case 'cancelled':
+          // Khi hủy booking, phòng trống lại
+          roomStatus = 'available';
+          break;
+      }
+
+      if (roomStatus && booking.room_id) {
+        await prisma.rooms.update({
+          where: { room_id: booking.room_id },
+          data: { status: roomStatus }
+        });
+      }
+    } finally {
+      await prisma.$disconnect();
+    }
 
     return res.status(200).json({
       statusCode: 200,
@@ -94,6 +149,45 @@ exports.getBookingStats = async (req, res) => {
     });
   } catch (error) {
     console.error("Lỗi khi lấy stats:", error);
+    return res.status(500).json({
+      statusCode: 500,
+      message: "Lỗi hệ thống",
+      data: null,
+    });
+  }
+};
+
+exports.updatePaymentStatus = async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { payment_status } = req.body;
+
+    if (!['pending', 'paid', 'failed'].includes(payment_status)) {
+      return res.status(400).json({
+        statusCode: 400,
+        message: "Trạng thái thanh toán không hợp lệ",
+        data: null,
+      });
+    }
+
+    // Update payment status in orders table
+    const { PrismaClient } = require('@prisma/client');
+    const prisma = new PrismaClient();
+
+    const updated = await prisma.orders.updateMany({
+      where: { booking_id: parseInt(id) },
+      data: { payment_status },
+    });
+
+    await prisma.$disconnect();
+
+    return res.status(200).json({
+      statusCode: 200,
+      message: "Cập nhật trạng thái thanh toán thành công",
+      data: { updated: updated.count },
+    });
+  } catch (error) {
+    console.error("Lỗi khi cập nhật trạng thái thanh toán:", error);
     return res.status(500).json({
       statusCode: 500,
       message: "Lỗi hệ thống",

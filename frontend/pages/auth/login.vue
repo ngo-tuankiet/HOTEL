@@ -106,7 +106,7 @@ const handleLogin = async () => {
       console.log('Auth saved:', { user: authStore.user, token: authStore.token });
 
       // Chuyển hướng dựa vào role
-      if (user.role === 'ADMIN') {
+      if (user.role === 'admin') {
         router.push('/admin');
       } else {
         router.push('/dashboard');

@@ -219,58 +219,38 @@ const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 
 const dateFrom = ref(firstDayOfMonth.toISOString().split('T')[0]);
 const dateTo = ref(today.toISOString().split('T')[0]);
+const loading = ref(false);
 
 const stats = ref({
-  totalRevenue: 45000000,
-  roomRevenue: 35000000,
-  serviceRevenue: 10000000,
-  totalBookings: 25,
-  avgBookingValue: 1800000,
+  totalRevenue: 0,
+  roomRevenue: 0,
+  serviceRevenue: 0,
+  totalBookings: 0,
+  avgBookingValue: 0,
 });
 
-const revenueByDay = ref([
-  { date: '01/12', amount: 1500000 },
-  { date: '02/12', amount: 2000000 },
-  { date: '03/12', amount: 1800000 },
-  { date: '04/12', amount: 2500000 },
-  { date: '05/12', amount: 2200000 },
-  { date: '06/12', amount: 3000000 },
-  { date: '07/12', amount: 2800000 },
-]);
+const revenueByDay = ref<any[]>([]);
 
 const maxDailyRevenue = computed(() => {
+  if (revenueByDay.value.length === 0) return 1;
   return Math.max(...revenueByDay.value.map(d => d.amount));
 });
 
-const roomTypeRevenue = ref([
-  { type: 'Suite', amount: 12000000, color: 'bg-blue-500' },
-  { type: 'Deluxe', amount: 10000000, color: 'bg-green-500' },
-  { type: 'Family', amount: 8000000, color: 'bg-purple-500' },
-  { type: 'Standard', amount: 5000000, color: 'bg-yellow-500' },
-]);
+const roomTypeRevenue = ref<any[]>([]);
 
-const topServices = ref([
-  { name: 'Spa & Massage', count: 15, revenue: 5250000 },
-  { name: 'Đưa đón sân bay', count: 12, revenue: 6000000 },
-  { name: 'Bữa sáng buffet', count: 20, revenue: 3000000 },
-  { name: 'Minibar cao cấp', count: 8, revenue: 2400000 },
-  { name: 'Bể bơi', count: 10, revenue: 1500000 },
-]);
+const topServices = ref<any[]>([]);
 
 const bookingStatus = ref({
-  completed: 18,
-  ongoing: 5,
-  pending: 2,
-  cancelled: 3,
+  completed: 0,
+  ongoing: 0,
+  pending: 0,
+  cancelled: 0,
 });
 
-const detailedBookings = ref([
-  { id: 1, date: '01/12/2025', customer: 'Nguyễn Văn A', roomType: 'Suite', roomPrice: 2500000, servicePrice: 850000, total: 3350000 },
-  { id: 2, date: '01/12/2025', customer: 'Trần Thị B', roomType: 'Deluxe', roomPrice: 1500000, servicePrice: 300000, total: 1800000 },
-  { id: 3, date: '02/12/2025', customer: 'Lê Văn C', roomType: 'Family', roomPrice: 2000000, servicePrice: 500000, total: 2500000 },
-]);
+const detailedBookings = ref<any[]>([]);
 
 const fetchReport = async () => {
+  loading.value = true;
   try {
     const api = useApi();
     const response: any = await api.getRevenueReport(dateFrom.value, dateTo.value);
@@ -323,6 +303,8 @@ const fetchReport = async () => {
         date: new Date(b.check_in_date).toLocaleDateString('vi-VN'),
         customer: b.guest_name,
         roomType: b.room_type,
+        roomPrice: b.room_price || 0,
+        servicePrice: b.service_price || 0,
         total: b.total_price,
         status: b.booking_status,
       }));
@@ -330,6 +312,8 @@ const fetchReport = async () => {
   } catch (e: any) {
     console.error('Error fetching report:', e);
     alert(e.data?.message || 'Lỗi khi tải báo cáo');
+  } finally {
+    loading.value = false;
   }
 };
 

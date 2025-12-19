@@ -76,6 +76,12 @@ const fetchRoomTypes = async () => {
         roomTypes.value = [];
       }
       
+      // Map room_type_images to images for consistency
+      roomTypes.value = roomTypes.value.map(room => ({
+        ...room,
+        images: room.room_type_images || room.images || []
+      }));
+      
       console.log('Đã tải được', roomTypes.value.length, 'loại phòng');
     }
   } catch (error: any) {

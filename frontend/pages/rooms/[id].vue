@@ -190,7 +190,23 @@ const fetchRoomDetails = async () => {
     const response = await api.getRoomTypeById(roomId);
     if (response.statusCode === 200) {
       room.value = response.data;
-      selectedImage.value = room.value.images?.find((img: any) => img.is_primary)?.image_url || room.value.images?.[0]?.image_url;
+      
+      // Map room_type_images to images and add full URL
+      if (room.value.room_type_images) {
+        room.value.images = room.value.room_type_images;
+      }
+      
+      // Add full URL to images
+      if (room.value.images && room.value.images.length > 0) {
+        room.value.images = room.value.images.map((img: any) => ({
+          ...img,
+          image_url: img.image_url.startsWith('http') ? img.image_url : `http://localhost:3000${img.image_url}`
+        }));
+        
+        // Set selected image to primary or first image
+        const primaryImg = room.value.images.find((img: any) => img.is_primary === true || img.is_primary === 1);
+        selectedImage.value = primaryImg?.image_url || room.value.images[0]?.image_url;
+      }
     }
   } catch (error) {
     console.error('Lỗi khi tải chi tiết phòng:', error);

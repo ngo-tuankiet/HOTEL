@@ -19,4 +19,7 @@ router.get("/:id", bookingsController.getBookingById);
 // PATCH /api/admin/bookings/:id/status - Update booking status
 router.patch("/:id/status", bookingsController.updateBookingStatus);
 
+// PATCH /api/admin/bookings/:id/payment-status - Update payment status
+router.patch("/:id/payment-status", bookingsController.updatePaymentStatus);
+
 module.exports = router;

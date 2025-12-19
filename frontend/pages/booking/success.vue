@@ -18,15 +18,29 @@
       <div class="text-left space-y-3">
         <div class="flex justify-between border-b pb-2">
           <span class="text-gray-600">Trạng thái:</span>
-          <span class="font-semibold text-yellow-600">Đang chờ xác nhận</span>
+          <span class="font-semibold text-green-600">Đã thanh toán</span>
         </div>
         <div class="flex justify-between border-b pb-2">
           <span class="text-gray-600">Mã đơn hàng:</span>
           <span class="font-semibold">#{{ bookingResult.order_code }}</span>
         </div>
         <div class="flex justify-between border-b pb-2">
-          <span class="text-gray-600">Tổng tiền:</span>
-          <span class="font-semibold text-primary-600">{{ formatPrice(bookingResult.total_amount) }}</span>
+          <span class="text-gray-600">Tổng giá trị đơn:</span>
+          <span class="font-semibold">{{ formatPrice(bookingResult.total_amount) }}</span>
+        </div>
+        <div v-if="bookingResult.payment_option === 'partial'" class="bg-yellow-50 p-3 rounded-lg">
+          <div class="flex justify-between mb-2">
+            <span class="text-gray-700">Đã thanh toán (30%):</span>
+            <span class="font-semibold text-green-600">{{ formatPrice(bookingResult.payment_amount) }}</span>
+          </div>
+          <div class="flex justify-between">
+            <span class="text-gray-700">Còn lại (thanh toán tại khách sạn):</span>
+            <span class="font-semibold text-orange-600">{{ formatPrice(bookingResult.total_amount - bookingResult.payment_amount) }}</span>
+          </div>
+        </div>
+        <div v-else class="flex justify-between border-b pb-2">
+          <span class="text-gray-600">Đã thanh toán:</span>
+          <span class="font-semibold text-green-600">{{ formatPrice(bookingResult.payment_amount || bookingResult.total_amount) }}</span>
         </div>
         <div class="flex justify-between border-b pb-2">
           <span class="text-gray-600">Email xác nhận:</span>
@@ -34,12 +48,18 @@
         </div>
         <div class="flex justify-between border-b pb-2">
           <span class="text-gray-600">Số điện thoại:</span>
-          <span class="font-semibold">{{ authStore.user?.phone_number || 'N/A' }}</span>
+          <span class="font-semibold">{{ authStore.user?.phone || 'N/A' }}</span>
         </div>
         <div class="bg-blue-50 p-4 rounded-lg mt-4">
           <p class="text-sm text-blue-800">
             <Icon name="mdi:information" class="mr-1" />
             Chúng tôi đã gửi email xác nhận đến địa chỉ của bạn. Vui lòng kiểm tra hộp thư!
+          </p>
+        </div>
+        <div v-if="bookingResult.payment_option === 'partial'" class="bg-orange-50 p-4 rounded-lg mt-2">
+          <p class="text-sm text-orange-800 font-medium">
+            <Icon name="mdi:alert" class="mr-1" />
+            Vui lòng thanh toán số tiền còn lại khi nhận phòng.
           </p>
         </div>
       </div>

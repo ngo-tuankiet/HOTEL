@@ -33,7 +33,20 @@
 
     <!-- Users Table -->
     <div class="card overflow-hidden">
-      <div class="overflow-x-auto">
+      <!-- Loading State -->
+      <div v-if="loading" class="p-12 text-center">
+        <Icon name="mdi:loading" class="text-6xl animate-spin text-primary-600 mx-auto mb-4" />
+        <p class="text-gray-600">Đang tải danh sách users...</p>
+      </div>
+
+      <!-- Empty State -->
+      <div v-else-if="users.length === 0" class="p-12 text-center">
+        <Icon name="mdi:account-group" class="text-6xl text-gray-400 mx-auto mb-4" />
+        <p class="text-gray-600">Chưa có user nào</p>
+      </div>
+
+      <!-- Table -->
+      <div v-else class="overflow-x-auto">
         <table class="w-full">
           <thead class="bg-gray-50">
             <tr>
@@ -146,8 +159,10 @@
 </template>
 
 <script setup lang="ts">
-const { mockUsers } = useMockData();
+const api = useApi();
 
+const users = ref<any[]>([]);
+const loading = ref(false);
 const searchQuery = ref('');
 const filterRole = ref('');
 const filterStatus = ref('');
@@ -163,12 +178,30 @@ const formData = reactive({
   is_active: true,
 });
 
+// Fetch users from API
+const fetchUsers = async () => {
+  loading.value = true;
+  try {
+    const response: any = await api.getAllUsers();
+    console.log('Users response:', response);
+    if (response.statusCode === 200) {
+      // Check if data is in response.data or response.users
+      users.value = response.data?.users || response.data || [];
+    }
+  } catch (error) {
+    console.error('Error fetching users:', error);
+    alert('Lỗi khi tải danh sách users');
+  } finally {
+    loading.value = false;
+  }
+};
+
 const filteredUsers = computed(() => {
-  let users = mockUsers;
+  let userList = users.value;
 
   if (searchQuery.value) {
     const query = searchQuery.value.toLowerCase();
-    users = users.filter(u => 
+    userList = userList.filter(u => 
       u.first_name.toLowerCase().includes(query) ||
       u.last_name.toLowerCase().includes(query) ||
       u.email.toLowerCase().includes(query)
@@ -176,14 +209,14 @@ const filteredUsers = computed(() => {
   }
 
   if (filterRole.value) {
-    users = users.filter(u => u.role === filterRole.value);
+    userList = userList.filter(u => u.role === filterRole.value);
   }
 
   if (filterStatus.value) {
-    users = users.filter(u => u.is_active === (filterStatus.value === 'true'));
+    userList = userList.filter(u => u.is_active === (filterStatus.value === 'true'));
   }
 
-  return users;
+  return userList;
 });
 
 const handleEdit = (user: any) => {
@@ -199,15 +232,48 @@ const handleEdit = (user: any) => {
   showCreateModal.value = true;
 };
 
-const handleDelete = (user: any) => {
-  if (confirm(`Bạn có chắc muốn xóa user ${user.email}?`)) {
-    alert('Xóa thành công!');
+const handleDelete = async (user: any) => {
+  if (!confirm(`Bạn có chắc muốn xóa user ${user.email}?`)) {
+    return;
+  }
+
+  try {
+    const response: any = await api.deleteUser(user.user_id);
+    if (response.statusCode === 200) {
+      alert('Xóa user thành công!');
+      await fetchUsers();
+    } else {
+      alert(response.message || 'Xóa user thất bại!');
+    }
+  } catch (error: any) {
+    console.error('Error deleting user:', error);
+    alert(error.data?.message || 'Đã có lỗi xảy ra khi xóa user');
   }
 };
 
-const handleSubmit = () => {
-  alert(editingUser.value ? 'Cập nhật thành công!' : 'Tạo user thành công!');
-  closeModal();
+const handleSubmit = async () => {
+  try {
+    let response: any;
+    
+    if (editingUser.value) {
+      // Update existing user
+      response = await api.updateUser(editingUser.value.user_id, formData);
+    } else {
+      // Create new user
+      response = await api.createUser(formData);
+    }
+
+    if (response.statusCode === 200 || response.statusCode === 201) {
+      alert(editingUser.value ? 'Cập nhật user thành công!' : 'Tạo user thành công!');
+      closeModal();
+      await fetchUsers();
+    } else {
+      alert(response.message || 'Thao tác thất bại!');
+    }
+  } catch (error: any) {
+    console.error('Error submitting user:', error);
+    alert(error.data?.message || 'Đã có lỗi xảy ra');
+  }
 };
 
 const closeModal = () => {
@@ -222,6 +288,11 @@ const closeModal = () => {
     is_active: true,
   });
 };
+
+// Fetch users on mount
+onMounted(() => {
+  fetchUsers();
+});
 
 definePageMeta({
   layout: 'admin',

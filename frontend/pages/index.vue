@@ -17,13 +17,30 @@
     <section class="py-16 bg-gray-50">
       <div class="container-custom">
         <h2 class="text-3xl font-bold text-center mb-12">Phòng nổi bật</h2>
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
+        
+        <!-- Loading State -->
+        <div v-if="loading" class="flex justify-center items-center py-20">
+          <div class="text-center">
+            <Icon name="mdi:loading" class="text-6xl text-primary-600 animate-spin mb-4" />
+            <p class="text-gray-600">Đang tải dữ liệu phòng...</p>
+          </div>
+        </div>
+
+        <!-- Room Cards -->
+        <div v-else-if="featuredRooms.length > 0" class="grid grid-cols-1 md:grid-cols-3 gap-8">
           <RoomCard 
             v-for="room in featuredRooms" 
             :key="room.room_type_id"
             :room="room"
           />
         </div>
+
+        <!-- Empty State -->
+        <div v-else class="text-center py-20">
+          <Icon name="mdi:home-search" class="text-6xl text-gray-400 mb-4 mx-auto" />
+          <p class="text-gray-600">Chưa có phòng nào để hiển thị</p>
+        </div>
+
         <div class="text-center mt-12">
           <NuxtLink to="/rooms" class="btn btn-primary">
             Xem tất cả phòng
@@ -100,11 +117,31 @@
 </template>
 
 <script setup lang="ts">
-const { mockRoomTypes } = useMockData();
+const api = useApi();
+const featuredRooms = ref<any[]>([]);
+const loading = ref(true);
 
-const featuredRooms = mockRoomTypes.slice(0, 3);
+// Fetch room types từ API
+const fetchRoomTypes = async () => {
+  loading.value = true;
+  try {
+    const response = await api.getAllRoomTypes();
+    if (response.statusCode === 200) {
+      // Lấy 3 phòng đầu tiên làm featured
+      featuredRooms.value = response.data.slice(0, 3);
+    }
+  } catch (error) {
+    console.error('Error fetching room types:', error);
+  } finally {
+    loading.value = false;
+  }
+};
+
+onMounted(() => {
+  fetchRoomTypes();
+});
 
 useHead({
-  title: 'Trang chủ',
+  title: 'Trang chủ - LuxuryStay',
 });
 </script>

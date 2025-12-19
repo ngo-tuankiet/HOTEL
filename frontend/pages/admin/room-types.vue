@@ -9,10 +9,20 @@
     </div>
 
     <!-- Room Types Grid -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-        <div v-for="roomType in mockRoomTypes" :key="roomType.room_type_id" class="card">
+    <div v-if="loading" class="card p-12 text-center">
+      <Icon name="mdi:loading" class="text-6xl animate-spin text-primary-600 mx-auto mb-4" />
+      <p class="text-gray-600">Đang tải danh sách loại phòng...</p>
+    </div>
+
+    <div v-else-if="roomTypes.length === 0" class="card p-12 text-center">
+      <Icon name="mdi:bed-empty" class="text-6xl text-gray-400 mx-auto mb-4" />
+      <p class="text-gray-600">Chưa có loại phòng nào</p>
+    </div>
+
+    <div v-else class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+        <div v-for="roomType in roomTypes" :key="roomType.room_type_id" class="card">
           <img 
-            :src="roomType.images[0]?.image_url" 
+            :src="getImageUrl(getPrimaryImage(roomType.images)?.image_url)" 
             :alt="roomType.type_name"
             class="w-full h-48 object-cover"
           />
@@ -49,6 +59,13 @@
             </div>
 
             <div class="flex gap-2">
+              <NuxtLink 
+                :to="`/admin/room-type-images/${roomType.room_type_id}`"
+                class="btn btn-outline flex-grow text-center"
+              >
+                <Icon name="mdi:image-multiple" class="mr-1" />
+                Hình ảnh
+              </NuxtLink>
               <button @click="handleEdit(roomType)" class="btn btn-secondary flex-grow">
                 <Icon name="mdi:pencil" class="mr-1" />
                 Sửa
@@ -121,8 +138,10 @@
 </template>
 
 <script setup lang="ts">
-const { mockRoomTypes } = useMockData();
+const api = useApi();
 
+const roomTypes = ref<any[]>([]);
+const loading = ref(false);
 const showCreateModal = ref(false);
 const editingRoomType = ref<any>(null);
 
@@ -135,6 +154,30 @@ const formData = reactive({
   base_price: 0,
   is_active: true,
 });
+
+// Fetch room types from API
+const fetchRoomTypes = async () => {
+  loading.value = true;
+  try {
+    const response: any = await api.adminGetAllRoomTypes();
+    console.log('Room types response:', response);
+    if (response.statusCode === 200) {
+      // Backend trả về room_types (có dấu gạch dưới)
+      const data = response.data?.room_types || response.data?.roomTypes || response.data || [];
+      
+      // Map room_type_images to images for consistency
+      roomTypes.value = data.map((rt: any) => ({
+        ...rt,
+        images: rt.room_type_images || rt.images || []
+      }));
+    }
+  } catch (error) {
+    console.error('Error fetching room types:', error);
+    alert('Lỗi khi tải danh sách loại phòng');
+  } finally {
+    loading.value = false;
+  }
+};
 
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -154,15 +197,48 @@ const handleEdit = (roomType: any) => {
   showCreateModal.value = true;
 };
 
-const handleDelete = (roomType: any) => {
-  if (confirm(`Bạn có chắc muốn xóa loại phòng ${roomType.type_name}?`)) {
-    alert('Xóa thành công!');
+const handleDelete = async (roomType: any) => {
+  if (!confirm(`Bạn có chắc muốn xóa loại phòng ${roomType.type_name}?`)) {
+    return;
+  }
+
+  try {
+    const response: any = await api.deleteRoomType(roomType.room_type_id);
+    if (response.statusCode === 200) {
+      alert('Xóa loại phòng thành công!');
+      await fetchRoomTypes();
+    } else {
+      alert(response.message || 'Xóa loại phòng thất bại!');
+    }
+  } catch (error: any) {
+    console.error('Error deleting room type:', error);
+    alert(error.data?.message || 'Đã có lỗi xảy ra khi xóa loại phòng');
   }
 };
 
-const handleSubmit = () => {
-  alert(editingRoomType.value ? 'Cập nhật thành công!' : 'Tạo loại phòng thành công!');
-  closeModal();
+const handleSubmit = async () => {
+  try {
+    let response: any;
+    
+    if (editingRoomType.value) {
+      // Update existing room type
+      response = await api.updateRoomType(editingRoomType.value.room_type_id, formData);
+    } else {
+      // Create new room type
+      response = await api.createRoomType(formData);
+    }
+
+    if (response.statusCode === 200 || response.statusCode === 201) {
+      alert(editingRoomType.value ? 'Cập nhật loại phòng thành công!' : 'Tạo loại phòng thành công!');
+      closeModal();
+      await fetchRoomTypes();
+    } else {
+      alert(response.message || 'Thao tác thất bại!');
+    }
+  } catch (error: any) {
+    console.error('Error submitting room type:', error);
+    alert(error.data?.message || 'Đã có lỗi xảy ra');
+  }
 };
 
 const closeModal = () => {
@@ -178,6 +254,25 @@ const closeModal = () => {
     is_active: true,
   });
 };
+
+const getImageUrl = (url?: string) => {
+  if (!url) return 'https://via.placeholder.com/400x300';
+  if (url.startsWith('http')) return url;
+  return `http://localhost:3000${url}`;
+};
+
+const getPrimaryImage = (images?: any[]) => {
+  if (!images || images.length === 0) return null;
+  // Tìm ảnh có is_primary = true
+  const primaryImage = images.find(img => img.is_primary === true);
+  // Nếu không có ảnh primary, lấy ảnh đầu tiên
+  return primaryImage || images[0];
+};
+
+// Fetch room types on mount
+onMounted(() => {
+  fetchRoomTypes();
+});
 
 definePageMeta({
   layout: 'admin',

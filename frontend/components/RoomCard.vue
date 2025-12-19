@@ -74,13 +74,21 @@ interface Props {
 
 const props = defineProps<Props>();
 
-const primaryImage = computed(() => {
-  if (props.room.images && props.room.images.length > 0) {
-    const primary = props.room.images.find((img: any) => img.is_primary);
-    return primary?.image_url || props.room.images[0]?.image_url;
+const getImageUrl = (imagePath: string) => {
+  if (!imagePath) return 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800';
+  if (imagePath.startsWith('http')) return imagePath;
+  return `http://localhost:3000${imagePath}`;
+};
+
+const getPrimaryImage = () => {
+  if (!props.room.images || props.room.images.length === 0) {
+    return 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800';
   }
-  return 'https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=800';
-});
+  const primary = props.room.images.find((img: any) => img.is_primary === true || img.is_primary === 1);
+  return getImageUrl(primary?.image_url || props.room.images[0]?.image_url);
+};
+
+const primaryImage = computed(() => getPrimaryImage());
 
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);

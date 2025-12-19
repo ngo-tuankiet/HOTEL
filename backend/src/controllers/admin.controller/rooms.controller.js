@@ -34,41 +34,39 @@ return res.status(201).json({
 }
 };
 
-exports.getAllRoom = async (req,res) => {
+exports.getAllRooms = async (req,res) => {
 try{
-    const {skip = 0, limit = 10, seach = " "}= req.query;
-    const {rooms, total} = await RoomModel.findAll(skip,limit,seach);
+    const {skip = 0, limit = 100, search = ""}= req.query;
+    const {rooms, total} = await RoomModel.findAll(Number(skip), Number(limit), search);
     return res.status(200).json({
         statusCode: 200,
         message: "Lấy danh sách phòng thành công",
-        data: {rooms,total},
+        data: {rooms, total},
     });
-}catch{error} {
+} catch(error) {
     return res.status(500).json({
       statusCode: 500,
       message: error.message || "Lỗi server",
     });
-  
 }
 };
 
-exports.getRoomsById = async (req, res)=> {
+exports.getRoomById = async (req, res)=> {
  try{
     const id = Number (req.params.id);
     if (!Number.isInteger(id) || id < 0 )  return res.status(400).json({ statusCode: 400, message: "ID không hợp lệ" });
     const room = await RoomModel.findById (id);
-    if (!room)  return res.status(400).json({ statusCode: 400, message: "Không tìm thấy id " });
+    if (!room)  return res.status(404).json({ statusCode: 404, message: "Không tìm thấy phòng" });
     return res.status(200).json({
         statusCode: 200,
         message: "Lấy chi tiết phòng thành công",
-        data: room,
+        data: {room},
     }); 
- }catch{error} {
+ } catch(error) {
     return res.status(500).json({
       statusCode: 500,
       message: error.message || "Lỗi server",
     });
-  
 }
 };
 exports.getRoomsByName  = async (req, res)=> {
@@ -94,40 +92,48 @@ exports.updateRoom = async (req, res) => {
 try{
     const room_id = Number (req.params.id);
     if (!Number.isInteger(room_id) || room_id < 0 )  return res.status(400).json({ statusCode: 400, message: "ID không hợp lệ" });
-const current  = await RoomModel.findByIdBookings (id);
-    if (!current)  return res.status(400).json({ statusCode: 400, message: "Không tìm thấy id " });
+    const current = await RoomModel.findById(room_id);
+    if (!current)  return res.status(404).json({ statusCode: 404, message: "Không tìm thấy phòng" });
+    
     const {
         room_number,
         room_type_id,
         floor,
         status,
         is_active,
-    }= req.body;
-    const updateDta = {};
+    } = req.body;
+    
+    const updateData = {};
+    
     if (room_number && room_number !== current.room_number){
-        const existed = await RoomModel.findByIdBookings(room_number);
-        if (existed) return res.status(400).json({ statusCode: 400, message: "Số phòng đã tồn tại " });
-        updateDta.room_number = room_number;
+        const existed = await RoomModel.findByNumber(room_number);
+        if (existed) return res.status(400).json({ statusCode: 400, message: "Số phòng đã tồn tại" });
+        updateData.room_number = room_number;
     }
-    if (room_type_id && room_type_id !== current.room_type_id ) {
-        let hasActiveBooking = false;
-        for (const b of current.bookings) {
-            if (b.booking_status === "confirmed" || b.booking_status === "occupied") {
-                hasActiveBooking = true;
-                break;
-            }
-        }
-        if (hasActiveBooking && status == "available") return res.status(400).json({ statusCode: 400, message: "Phòng đã được đặt không thể chuyển trạng thái  " });
-        updateDta.status = status;
+    
+    if (room_type_id && room_type_id !== current.room_type_id) {
+        updateData.room_type_id = Number(room_type_id);
     }
-    if (typeof is_active !== "undefined") updateDta.is_active = Boolean(is_active);
-    const updated = await RoomModel.update(room_id,updateDta);
+    
+    if (floor && floor !== current.floor) {
+        updateData.floor = Number(floor);
+    }
+    
+    if (status && status !== current.status) {
+        updateData.status = status;
+    }
+    
+    if (typeof is_active !== "undefined") {
+        updateData.is_active = Boolean(is_active);
+    }
+    
+    const updated = await RoomModel.update(room_id, updateData);
     return res.status(200).json({
         statusCode: 200,
-        message: "cập nhật phòng thành công",
-        data: updated,
+        message: "Cập nhật phòng thành công",
+        data: {room: updated},
     }); 
- }catch(error) {
+ } catch(error) {
     return res.status(500).json({
       statusCode: 500,
       message: error.message || "Lỗi server",

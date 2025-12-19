@@ -38,6 +38,10 @@ exports.seach = async (req, res ) => {
                 });
             }
             
+            res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+            res.set('Pragma', 'no-cache');
+            res.set('Expires', '0');
+            
             return res.status(200).json({
                 statusCode: 200,
                 message: "Danh sách tất cả loại phòng",
@@ -192,7 +196,12 @@ exports.getById = async (req, res) => {
 };
 
 exports.uploadImages = async ( req, res ) => { 
-   try { const roomTypeId = parseInt(req.params.roomTypeId);
+   try { 
+    console.log('Upload images called, roomTypeId:', req.params.roomTypeId);
+    console.log('Files received:', req.files ? req.files.length : 'none');
+    console.log('User:', req.user);
+    
+    const roomTypeId = parseInt(req.params.roomTypeId);
     const roomType = await RoomTypeModel.findById(roomTypeId);
     if (!roomType) {
         if(req.files) req.files.forEach(file=>deleteFile(file.path));
@@ -202,6 +211,7 @@ exports.uploadImages = async ( req, res ) => {
       });
     }
     if (!req.files || req.files.length === 0 ) {
+        console.log('No files in request');
         return res.status(400).json({
         statusCode: 400,
         message: "Vui lòng chọn ít nhất một ảnh để upload",
@@ -233,6 +243,116 @@ exports.uploadImages = async ( req, res ) => {
     res.status(500).json({
       statusCode: 500,
       message: "Lỗi server khi upload ảnh",
+    });
+  }
+};
+exports.getImages = async (req, res) => {
+  try {
+    const roomTypeId = parseInt(req.params.roomTypeId);
+    
+    const roomType = await RoomTypeModel.findById(roomTypeId);
+    if (!roomType) {
+      return res.status(404).json({
+        statusCode: 404,
+        message: 'Loại phòng không tồn tại',
+        data: null,
+      });
+    }
+
+    const images = await RoomTypeImageModel.findByRoomTypeIdOrderByDisplay(roomTypeId);
+    
+    res.set('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.set('Pragma', 'no-cache');
+    res.set('Expires', '0');
+    
+    return res.status(200).json({
+      statusCode: 200,
+      message: 'Lấy danh sách hình ảnh thành công',
+      data: images,
+    });
+  } catch (error) {
+    console.error('Lỗi lấy danh sách hình ảnh:', error);
+    return res.status(500).json({
+      statusCode: 500,
+      message: 'Lỗi máy chủ',
+      error: error.message,
+    });
+  }
+};
+
+exports.deleteImage = async (req, res) => {
+  try {
+    const imageId = parseInt(req.params.imageId);
+    
+    const image = await RoomTypeImageModel.findById(imageId);
+    if (!image) {
+      return res.status(404).json({
+        statusCode: 404,
+        message: 'Hình ảnh không tồn tại',
+        data: null,
+      });
+    }
+
+    const fs = require('fs');
+    const path = require('path');
+    const filePath = path.join(__dirname, '../../../uploads/room-types', path.basename(image.image_url));
+    if (fs.existsSync(filePath)) {
+      fs.unlinkSync(filePath);
+    }
+
+    await RoomTypeImageModel.deleteById(imageId);
+    
+    return res.status(200).json({
+      statusCode: 200,
+      message: 'Xóa hình ảnh thành công',
+      data: null,
+    });
+  } catch (error) {
+    console.error('Lỗi xóa hình ảnh:', error);
+    return res.status(500).json({
+      statusCode: 500,
+      message: 'Lỗi máy chủ',
+      error: error.message,
+    });
+  }
+};
+
+exports.setPrimaryImage = async (req, res) => {
+  try {
+    const roomTypeId = parseInt(req.params.roomTypeId);
+    const { imageId } = req.body;
+    
+    if (!imageId) {
+      return res.status(400).json({
+        statusCode: 400,
+        message: 'Thiếu imageId',
+        data: null,
+      });
+    }
+
+    const image = await RoomTypeImageModel.findById(imageId);
+    if (!image || image.room_type_id !== roomTypeId) {
+      return res.status(404).json({
+        statusCode: 404,
+        message: 'Hình ảnh không tồn tại hoặc không thuộc loại phòng này',
+        data: null,
+      });
+    }
+
+    await RoomTypeImageModel.resetPrimary(roomTypeId);
+    await RoomTypeImageModel.setPrimary(imageId);
+    
+    return res.status(200).json({
+      statusCode: 200,
+      message: 'Đặt ảnh chính thành công',
+      data: null,
+    });
+  } catch (error) {
+    console.error('Lỗi đặt ảnh chính:', error);
+    return res.status(500).json({
+      statusCode: 500,
+      message: 'Lỗi máy chủ',
+      error: error.message,
     });
   }
 };

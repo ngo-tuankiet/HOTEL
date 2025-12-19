@@ -64,13 +64,75 @@
         <!-- Payment Method -->
         <div class="card p-6">
           <h2 class="text-2xl font-bold mb-4">Phương thức thanh toán</h2>
-          <div class="p-4 border-2 border-primary-500 rounded-lg bg-primary-50">
-            <div class="flex items-center">
-              <Icon name="mdi:cash" class="text-3xl text-primary-600 mr-3" />
-              <div class="flex-grow">
-                <p class="font-semibold text-lg">Thanh toán tại khách sạn</p>
-                <p class="text-sm text-gray-600">Quý khách vui lòng thanh toán khi nhận phòng</p>
+          <p class="text-sm text-gray-600 mb-4">Chọn phương thức thanh toán trực tuyến để đảm bảo đặt phòng của bạn</p>
+          
+          <div class="space-y-4">
+            <!-- Thanh toán 30% -->
+            <label 
+              class="block p-4 border-2 rounded-lg cursor-pointer transition"
+              :class="paymentOption === 'partial' ? 'border-primary-500 bg-primary-50' : 'border-gray-300 hover:border-primary-300'"
+            >
+              <div class="flex items-start">
+                <input 
+                  type="radio" 
+                  v-model="paymentOption" 
+                  value="partial"
+                  class="mt-1 mr-3"
+                />
+                <div class="flex-grow">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center">
+                      <Icon name="mdi:cash-multiple" class="text-2xl text-primary-600 mr-2" />
+                      <p class="font-semibold text-lg">Thanh toán trước 30%</p>
+                    </div>
+                    <span class="text-primary-600 font-bold text-lg">{{ formatPrice(partialAmount) }}</span>
+                  </div>
+                  <p class="text-sm text-gray-600">
+                    Thanh toán trước 30% để đảm bảo đặt phòng. Số tiền còn lại sẽ thanh toán khi nhận phòng.
+                  </p>
+                  <div class="mt-2 text-sm">
+                    <span class="text-gray-600">Còn lại: </span>
+                    <span class="font-semibold">{{ formatPrice(totalAmount - partialAmount) }}</span>
+                  </div>
+                </div>
               </div>
+            </label>
+
+            <!-- Thanh toán 100% -->
+            <label 
+              class="block p-4 border-2 rounded-lg cursor-pointer transition"
+              :class="paymentOption === 'full' ? 'border-primary-500 bg-primary-50' : 'border-gray-300 hover:border-primary-300'"
+            >
+              <div class="flex items-start">
+                <input 
+                  type="radio" 
+                  v-model="paymentOption" 
+                  value="full"
+                  class="mt-1 mr-3"
+                />
+                <div class="flex-grow">
+                  <div class="flex items-center justify-between mb-2">
+                    <div class="flex items-center">
+                      <Icon name="mdi:credit-card-check" class="text-2xl text-green-600 mr-2" />
+                      <p class="font-semibold text-lg">Thanh toán toàn bộ</p>
+                      <span class="ml-2 px-2 py-0.5 bg-green-100 text-green-800 text-xs rounded-full">Tiện lợi</span>
+                    </div>
+                    <span class="text-green-600 font-bold text-lg">{{ formatPrice(totalAmount) }}</span>
+                  </div>
+                  <p class="text-sm text-gray-600">
+                    Thanh toán toàn bộ ngay để hoàn tất. Bạn sẽ không cần thanh toán thêm khi nhận phòng.
+                  </p>
+                </div>
+              </div>
+            </label>
+          </div>
+
+          <!-- Payment Gateway Info -->
+          <div class="mt-4 p-3 bg-blue-50 rounded-lg flex items-start">
+            <Icon name="mdi:information" class="text-blue-600 text-xl mr-2 mt-0.5" />
+            <div class="text-sm text-blue-800">
+              <p class="font-semibold mb-1">Thanh toán an toàn qua PayOS</p>
+              <p>Hỗ trợ thanh toán qua Ngân hàng, Ví điện tử, Thẻ ATM/Visa/Mastercard</p>
             </div>
           </div>
         </div>
@@ -178,7 +240,7 @@ const guestInfo = reactive({
   special_requests: '',
 });
 
-const paymentMethod = ref('cash'); // Chỉ còn cash
+const paymentOption = ref('partial'); // 'partial' = 30%, 'full' = 100%
 const agreedToTerms = ref(false);
 const loading = ref(false);
 const error = ref('');
@@ -221,6 +283,16 @@ const totalAmount = computed(() => {
   return total;
 });
 
+// Tính số tiền thanh toán trước 30%
+const partialAmount = computed(() => {
+  return Math.round(totalAmount.value * 0.3);
+});
+
+// Tính số tiền thanh toán dựa vào option đã chọn
+const paymentAmount = computed(() => {
+  return paymentOption.value === 'partial' ? partialAmount.value : totalAmount.value;
+});
+
 const handleConfirm = async () => {
   if (!agreedToTerms.value) {
     error.value = 'Vui lòng đồng ý với điều khoản và điều kiện';
@@ -260,7 +332,10 @@ const handleConfirm = async () => {
       guest_email: guestInfo.email,
       guest_phone: guestInfo.phone,
       special_requests: guestInfo.special_requests,
-      payment_method: 'cash', // Chỉ thanh toán tại khách sạn
+      payment_method: 'bank_transfer', // Thanh toán online
+      payment_percentage: paymentOption.value === 'partial' ? 30 : 100, // Gửi % thanh toán
+      cancel_url: `${window.location.origin}/booking/cancel`,
+      return_url: `${window.location.origin}/booking/success`,
     };
 
     console.log('Đang gửi dữ liệu đặt phòng:', bookingData);
@@ -271,18 +346,23 @@ const handleConfirm = async () => {
     console.log('Phản hồi từ API:', response);
 
     if (response.statusCode === 200 || response.statusCode === 201) {
-      // Lưu booking ID và order code để hiển thị trang success
-      bookingStore.setBookingResult({
-        booking_id: response.data.booking_id,
-        order_code: response.data.order_code,
-        total_amount: totalAmount.value, // Sử dụng total đã tính bao gồm dịch vụ
-      });
+      // Nếu có payment_url thì redirect đến trang thanh toán
+      if (response.data.payment_url) {
+        // Lưu booking info trước khi redirect
+        bookingStore.setBookingResult({
+          booking_id: response.data.booking_id,
+          order_code: response.data.order_code,
+          total_amount: totalAmount.value,
+          payment_amount: paymentAmount.value,
+          payment_option: paymentOption.value,
+        });
 
-      console.log('Kết quả đặt phòng đã lưu:', bookingStore.bookingResult);
-
-      // Chuyển đến trang success
-      console.log('Chuyển đến trang success');
-      await router.push('/booking/success');
+        // Redirect đến trang thanh toán PayOS
+        window.location.href = response.data.payment_url;
+      } else {
+        // Trường hợp không có payment_url (không bình thường với bank_transfer)
+        error.value = 'Không nhận được link thanh toán';
+      }
     } else {
       error.value = response.message || 'Đặt phòng thất bại';
       console.error('Lỗi đặt phòng:', response);
@@ -305,5 +385,9 @@ onMounted(() => {
 
 useHead({
   title: 'Xác nhận đặt phòng',
+});
+
+definePageMeta({
+  keepalive: false,
 });
 </script>

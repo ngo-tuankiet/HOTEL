@@ -301,4 +301,8 @@ const handleConfirm = () => {
 useHead({
   title: 'Xem trước đặt phòng',
 });
+
+definePageMeta({
+  keepalive: false,
+});
 </script>

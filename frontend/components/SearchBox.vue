@@ -3,7 +3,7 @@
     <h3 v-if="showTitle" class="text-2xl font-bold mb-4 text-center">Tìm kiếm phòng</h3>
     <form @submit.prevent="handleSearch" class="grid grid-cols-1 md:grid-cols-6 gap-4">
       <div>
-        <label class="block text-sm font-medium mb-1">Nhận phòng</label>
+        <label class="block text-sm font-medium mb-1 text-gray-700">Nhận phòng</label>
         <input 
           v-model="searchForm.checkIn" 
           type="date" 
@@ -14,7 +14,7 @@
       </div>
 
       <div>
-        <label class="block text-sm font-medium mb-1">Trả phòng</label>
+        <label class="block text-sm font-medium mb-1 text-gray-700">Trả phòng</label>
         <input 
           v-model="searchForm.checkOut" 
           type="date" 
@@ -25,7 +25,7 @@
       </div>
 
       <div>
-        <label class="block text-sm font-medium mb-1">Người lớn</label>
+        <label class="block text-sm font-medium mb-1 text-gray-700">Người lớn</label>
         <input 
           v-model.number="searchForm.adults" 
           type="number" 
@@ -37,7 +37,7 @@
       </div>
 
       <div>
-        <label class="block text-sm font-medium mb-1">Trẻ em</label>
+        <label class="block text-sm font-medium mb-1 text-gray-700">Trẻ em</label>
         <input 
           v-model.number="searchForm.children" 
           type="number" 
@@ -48,7 +48,7 @@
       </div>
 
       <div>
-        <label class="block text-sm font-medium mb-1">Số phòng</label>
+        <label class="block text-sm font-medium mb-1 text-gray-700">Số phòng</label>
         <input 
           v-model.number="searchForm.quantity" 
           type="number" 

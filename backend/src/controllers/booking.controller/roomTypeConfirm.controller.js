@@ -20,6 +20,7 @@ exports.confirm = async (req , res ) =>  {
       guest_email,
       guest_phone,
       payment_method,
+      payment_percentage = 100, // Mặc định 100%, có thể là 30%
       cancel_url,
       return_url,
       rooms,
@@ -191,14 +192,40 @@ let roomIds = [];
       });
     } else {
       try {
+        // Tính số tiền cần thanh toán dựa vào payment_percentage
+        const paymentAmount = Math.round(parseFloat(order.amount) * (payment_percentage / 100));
+        
+        console.log('Payment info:', {
+          order_code: order.order_code,
+          total_amount: order.amount,
+          payment_percentage,
+          paymentAmount,
+          cancel_url,
+          return_url,
+        });
+
+        // Validate URLs
+        if (!cancel_url || !return_url) {
+          return res.status(400).json({
+            statusCode: 400,
+            message: "Thiếu cancel_url hoặc return_url",
+            data: null,
+          });
+        }
+        
         const payOsBody = {
           orderCode: order.order_code,
-          amount: parseFloat(order.amount),
-          description: `Thanh toán đơn hàng ${order.order_code}`,
+          amount: paymentAmount,
+          description: `DH${order.order_code}`,
           cancelUrl: cancel_url,
           returnUrl: return_url,
         };
+
+        console.log('PayOS request body:', payOsBody);
+        
         const paymentLinkRes = await payOS.createPaymentLink(payOsBody);
+
+        console.log('PayOS response:', paymentLinkRes);
 
         await RoomHoldModel.updateExpiredAt({
           roomIds,
@@ -218,10 +245,14 @@ let roomIds = [];
           },
         });
       } catch (error) {
-        console.error("Lỗi tạo link thanh toán", error);
+        console.error("Lỗi tạo link thanh toán:", error);
+        console.error("Error details:", error.message);
+        console.error("Error stack:", error.stack);
+        
         return res.status(500).json({
           statusCode: 500,
           message: "Lỗi tạo link thanh toán",
+          error: error.message,
           data: null,
         });
       }

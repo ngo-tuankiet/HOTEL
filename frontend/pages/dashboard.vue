@@ -51,16 +51,24 @@
             <div class="card p-6">
               <h2 class="text-2xl font-bold mb-6">Lịch sử đặt phòng</h2>
               
-              <div v-if="mockBookings.length > 0" class="space-y-4">
+              <div v-if="loadingBookings" class="text-center py-12">
+                <Icon name="mdi:loading" class="text-4xl animate-spin text-primary-600" />
+                <p class="text-gray-600 mt-2">Đang tải...</p>
+              </div>
+
+              <div v-else-if="bookings.length > 0" class="space-y-4">
                 <div 
-                  v-for="booking in mockBookings" 
+                  v-for="booking in bookings" 
                   :key="booking.booking_id"
                   class="border rounded-lg p-6 hover:shadow-md transition"
                 >
                   <div class="flex justify-between items-start mb-4">
                     <div>
-                      <h3 class="text-xl font-bold">Mã đặt phòng: #BK{{ booking.booking_id }}</h3>
+                      <h3 class="text-xl font-bold">Mã đặt phòng: #{{ booking.booking_id }}</h3>
                       <p class="text-gray-600">{{ formatDate(booking.created_at) }}</p>
+                      <p class="text-sm text-gray-500 mt-1">
+                        Phòng: {{ booking.room?.room_number || 'N/A' }} - {{ booking.room?.room_type?.type_name || 'N/A' }}
+                      </p>
                     </div>
                     <span 
                       class="px-3 py-1 rounded-full text-sm font-medium"
@@ -68,6 +76,8 @@
                         'bg-green-100 text-green-800': booking.booking_status === 'confirmed',
                         'bg-yellow-100 text-yellow-800': booking.booking_status === 'pending',
                         'bg-red-100 text-red-800': booking.booking_status === 'cancelled',
+                        'bg-blue-100 text-blue-800': booking.booking_status === 'checked_in',
+                        'bg-gray-100 text-gray-800': booking.booking_status === 'checked_out',
                       }"
                     >
                       {{ getStatusText(booking.booking_status) }}
@@ -94,9 +104,20 @@
                   </div>
 
                   <div class="flex gap-2">
-                    <button class="btn btn-secondary btn-sm">Xem chi tiết</button>
-                    <button v-if="booking.booking_status === 'pending'" class="btn btn-outline btn-sm">
-                      Hủy đặt phòng
+                    <button 
+                      @click="viewBookingDetail(booking.booking_id)" 
+                      class="btn btn-secondary btn-sm"
+                    >
+                      Xem chi tiết
+                    </button>
+                    <button 
+                      v-if="booking.booking_status === 'pending'" 
+                      @click="handleCancelBooking(booking.booking_id)"
+                      class="btn btn-outline btn-sm"
+                      :disabled="cancellingBookingId === booking.booking_id"
+                    >
+                      <span v-if="cancellingBookingId === booking.booking_id">Đang hủy...</span>
+                      <span v-else>Hủy đặt phòng</span>
                     </button>
                   </div>
                 </div>
@@ -209,9 +230,12 @@
 <script setup lang="ts">
 const authStore = useAuthStore();
 const router = useRouter();
-const { mockBookings } = useMockData();
+const api = useApi();
 
 const activeTab = ref('bookings');
+const bookings = ref<any[]>([]);
+const loadingBookings = ref(false);
+const cancellingBookingId = ref<number | null>(null);
 
 const profileForm = reactive({
   first_name: authStore.user?.first_name || '',
@@ -225,6 +249,49 @@ const passwordForm = reactive({
   newPassword: '',
   confirmPassword: '',
 });
+
+// Fetch user bookings
+const fetchBookings = async () => {
+  loadingBookings.value = true;
+  try {
+    const response = await api.getMyBookings();
+    if (response.statusCode === 200) {
+      bookings.value = response.data || [];
+    }
+  } catch (error) {
+    console.error('Error fetching bookings:', error);
+  } finally {
+    loadingBookings.value = false;
+  }
+};
+
+// View booking detail
+const viewBookingDetail = (bookingId: number) => {
+  router.push(`/booking/detail/${bookingId}`);
+};
+
+// Cancel booking
+const handleCancelBooking = async (bookingId: number) => {
+  if (!confirm('Bạn có chắc chắn muốn hủy đặt phòng này?')) {
+    return;
+  }
+
+  cancellingBookingId.value = bookingId;
+  try {
+    const response = await api.cancelMyBooking(bookingId);
+    if (response.statusCode === 200) {
+      alert('Hủy đặt phòng thành công!');
+      await fetchBookings(); // Refresh list
+    } else {
+      alert(response.message || 'Hủy đặt phòng thất bại');
+    }
+  } catch (error: any) {
+    console.error('Error cancelling booking:', error);
+    alert(error.data?.message || 'Đã có lỗi xảy ra');
+  } finally {
+    cancellingBookingId.value = null;
+  }
+};
 
 const formatPrice = (price: number) => {
   return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(price);
@@ -240,6 +307,8 @@ const getStatusText = (status: string) => {
     confirmed: 'Đã xác nhận',
     cancelled: 'Đã hủy',
     completed: 'Hoàn thành',
+    checked_in: 'Đã nhận phòng',
+    checked_out: 'Đã trả phòng',
   };
   return statusMap[status] || status;
 };
@@ -261,15 +330,28 @@ const handleChangePassword = async () => {
   passwordForm.confirmPassword = '';
 };
 
-// Redirect if not authenticated
+// Watch for tab changes to refetch data
+watch(activeTab, (newTab) => {
+  if (newTab === 'bookings') {
+    fetchBookings();
+  }
+});
+
+// Redirect if not authenticated & fetch bookings on mount
 onMounted(() => {
   if (!authStore.isAuthenticated) {
     router.push('/auth/login');
+  } else {
+    fetchBookings();
   }
 });
 
 useHead({
   title: 'Tài khoản',
+});
+
+definePageMeta({
+  keepalive: false,
 });
 </script>
 

@@ -29,12 +29,27 @@ exports.getRevenueReport = async (req, res) => {
 
     // Calculate statistics
     const totalRevenue = bookings.reduce((sum, b) => sum + Number(b.total_price), 0);
-    const roomRevenue = bookings.reduce((sum, b) => {
-      const roomPrice = b.room?.room_type?.price_per_night || 0;
-      const nights = Math.ceil((new Date(b.check_out_date) - new Date(b.check_in_date)) / (1000 * 60 * 60 * 24));
-      return sum + (roomPrice * nights);
-    }, 0);
-    const serviceRevenue = totalRevenue - roomRevenue;
+    
+    // Calculate room revenue and service revenue properly
+    let roomRevenue = 0;
+    let serviceRevenue = 0;
+    
+    bookings.forEach(b => {
+      // Room price calculation
+      const basePrice = Number(b.room?.room_type?.base_price || 0);
+      const checkIn = new Date(b.check_in_date);
+      const checkOut = new Date(b.check_out_date);
+      const nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
+      const roomPrice = basePrice * nights;
+      roomRevenue += roomPrice;
+      
+      // Service price calculation
+      const servicesPrice = (b.booking_services || []).reduce((sum, bs) => {
+        return sum + (Number(bs.service?.price || 0) * Number(bs.quantity || 1));
+      }, 0);
+      serviceRevenue += servicesPrice;
+    });
+    
     const avgBookingValue = bookings.length > 0 ? totalRevenue / bookings.length : 0;
 
     // Revenue by day
@@ -47,7 +62,7 @@ exports.getRevenueReport = async (req, res) => {
     // Revenue by room type
     const revenueByRoomType = {};
     bookings.forEach(b => {
-      const roomType = b.room?.room_type?.room_type_name || 'N/A';
+      const roomType = b.room?.room_type?.type_name || 'N/A';
       revenueByRoomType[roomType] = (revenueByRoomType[roomType] || 0) + Number(b.total_price);
     });
 
@@ -95,11 +110,21 @@ exports.getRevenueReport = async (req, res) => {
         bookings: bookings.map(b => ({
           booking_id: b.booking_id,
           guest_name: `${b.user?.first_name || ''} ${b.user?.last_name || ''}`.trim() || 'N/A',
-          room_type: b.room?.room_type?.room_type_name || 'N/A',
+          room_type: b.room?.room_type?.type_name || 'N/A',
           check_in_date: b.check_in_date,
           check_out_date: b.check_out_date,
           total_price: b.total_price,
           booking_status: b.booking_status,
+          room_price: (() => {
+            const basePrice = Number(b.room?.room_type?.base_price || 0);
+            const checkIn = new Date(b.check_in_date);
+            const checkOut = new Date(b.check_out_date);
+            const nights = Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24));
+            return basePrice * nights;
+          })(),
+          service_price: (b.booking_services || []).reduce((sum, bs) => {
+            return sum + (Number(bs.service?.price || 0) * Number(bs.quantity || 1));
+          }, 0),
         })),
       },
     });
