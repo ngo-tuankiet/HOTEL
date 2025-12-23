@@ -7,7 +7,6 @@ exports.seach = async (req, res ) => {
         const {check_in_date , check_out_date, adult , children, quantity  }  = req.query;
         const userId = req.user?.userId;
         
-        // Nếu không có params, trả về tất cả room types
         if (!check_in_date || !check_out_date) {
             const allRoomTypes = await RoomTypeModel.findAll();
             const RoomTypeRes = [];
@@ -16,7 +15,6 @@ exports.seach = async (req, res ) => {
                 const promotions = await PromotionModel.findPromotionRoomTypeId(roomType.room_type_id);
                 const images = await RoomTypeImageModel.findByRoomTypeIdOrderByDisplay(roomType.room_type_id);
                 
-                // Format services từ Prisma relation
                 const services = roomType.room_services?.map(rs => ({
                     service_id: rs.service.service_id,
                     service_name: rs.service.service_name,
