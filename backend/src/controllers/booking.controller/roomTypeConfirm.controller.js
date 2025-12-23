@@ -131,11 +131,24 @@ let roomIds = [];
           }
         }
         totalPricee = Math.max(0,totalPricee);
-        const booking = { ... initBooking , room_id: bestRoomId, total_price : totalPricee};
+        
+        // Tính tổng giá dịch vụ trước khi tạo booking
+        let totalServicePrice = 0;
+        for (const {service_id, quantity } of services ) {
+          const [service] = await ServiceModel.findByIdAndActive(service_id);
+          if (service) {
+            totalServicePrice += quantity * service.price;
+          }
+        }
+        
+        // Tổng tiền = tiền phòng + tiền dịch vụ
+        const totalWithServices = totalPricee + totalServicePrice;
+        
+        const booking = { ... initBooking , room_id: bestRoomId, total_price : totalWithServices};
         const bookingResult = await BookingModel.create(booking);
         bookingIds.push(bookingResult.booking_id);
         
-        let totalServicePrice = 0 ;
+        // Tạo các booking service
         const servicesResults = [];
         for (const {service_id, quantity } of services ) {
           const [service] = await ServiceModel.findByIdAndActive(service_id);
@@ -155,11 +168,9 @@ let roomIds = [];
             quantity: bsResult.quantity,
             price: bsResult.price,
           });
-
-          totalServicePrice += bsResult.quantity * bsResult.price;
         
       }
-      amount += totalPricee + totalServicePrice;
+      amount += totalWithServices;
       bookingResult.services = servicesResults;
         bookingResult.applied_promotions = appliedPromotions;
         bookingResult.total_service_price = totalServicePrice;

@@ -267,6 +267,14 @@
         </div>
       </div>
     </div>
+
+    <!-- Booking Detail Modal -->
+    <BookingDetailModal 
+      :show="showDetailModal"
+      :booking="selectedBooking"
+      @close="closeDetailModal"
+      @refresh="handleRefresh"
+    />
 </template>
 
 <script setup lang="ts">
@@ -280,8 +288,8 @@ const loading = ref(true);
 const error = ref('');
 const bookings = ref<any[]>([]);
 const selectedBooking = ref<any>(null);
+const showDetailModal = ref(false);
 
-// Watch filterStatus to refetch data
 watch(filterStatus, () => {
   fetchBookings();
 });
@@ -323,9 +331,7 @@ const fetchBookings = async () => {
   try {
     const authStore = useAuthStore();
     
-    // Debug: Log token để kiểm tra
-    console.log('Auth token:', authStore.token);
-    console.log('User role:', authStore.user?.role);
+   
     
     if (!authStore.token) {
       error.value = 'Không tìm thấy token xác thực. Vui lòng đăng nhập lại.';
@@ -337,7 +343,6 @@ const fetchBookings = async () => {
     const response: any = await api.getAllBookings(filterStatus.value);
     
     if (response.statusCode === 200) {
-      // Transform data to match frontend structure
       bookings.value = response.data.map((b: any) => ({
         booking_id: b.booking_id,
         guest_first_name: b.user?.first_name || 'N/A',
@@ -407,6 +412,23 @@ const updatePaymentStatus = async (booking: any) => {
 
 const viewBookingDetail = (booking: any) => {
   selectedBooking.value = booking;
+  showDetailModal.value = true;
+};
+
+const closeDetailModal = () => {
+  showDetailModal.value = false;
+  selectedBooking.value = null;
+};
+
+const handleRefresh = async () => {
+  await fetchBookings();
+  // Reload selected booking to get updated total_price
+  if (selectedBooking.value) {
+    const updatedBooking = bookings.value.find(b => b.booking_id === selectedBooking.value.booking_id);
+    if (updatedBooking) {
+      selectedBooking.value = updatedBooking;
+    }
+  }
 };
 
 const getStatusClass = (status: string) => {

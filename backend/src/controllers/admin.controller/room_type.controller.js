@@ -68,12 +68,7 @@ exports.createRoomType = async (req , res ) => {
       message: "Tồng số nguời hơn sức chứa",
     });
      }
-     if (!files.length) {
-      return res.status(400).json({
-        statusCode: 400,
-        message: "Vui lòng upload ít nhất 1 ảnh",
-      });
-     }
+    
     const images = [];
     for (let i = 0; i < files.length; i++) {
       const f = files[i];

@@ -176,6 +176,20 @@
               </div>
             </div>
 
+            <!-- Promotion discount -->
+            <div v-if="bookingStore.appliedPromotion" class="border-t pt-3">
+              <div class="flex justify-between text-green-600">
+                <div>
+                  <p class="font-semibold flex items-center">
+                    <Icon name="mdi:ticket-percent" class="mr-2" />
+                    Mã khuyến mại
+                  </p>
+                  <p class="text-xs ml-6">{{ bookingStore.appliedPromotion.promotion_code }}</p>
+                </div>
+                <span class="font-medium">-{{ formatPrice(bookingStore.appliedPromotion.discount_amount) }}</span>
+              </div>
+            </div>
+
             <div class="flex justify-between text-2xl font-bold border-t pt-3 mt-3">
               <span>Tổng thanh toán:</span>
               <span class="text-primary-600">{{ formatPrice(totalAmount) }}</span>
@@ -280,6 +294,11 @@ const totalAmount = computed(() => {
   // Cộng thêm dịch vụ khách sạn
   total += selectedHotelServicesDetails.value.reduce((sum, s) => sum + Number(s.price), 0);
   
+  // Trừ promotion code nếu có
+  if (bookingStore.appliedPromotion && bookingStore.appliedPromotion.discount_amount) {
+    total -= bookingStore.appliedPromotion.discount_amount;
+  }
+  
   return total;
 });
 
@@ -334,6 +353,7 @@ const handleConfirm = async () => {
       special_requests: guestInfo.special_requests,
       payment_method: 'bank_transfer', // Thanh toán online
       payment_percentage: paymentOption.value === 'partial' ? 30 : 100, // Gửi % thanh toán
+      promotion_code: bookingStore.appliedPromotion?.promotion_code || null, // Thêm mã khuyến mại
       cancel_url: `${window.location.origin}/booking/cancel`,
       return_url: `${window.location.origin}/booking/success`,
     };

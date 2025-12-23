@@ -175,7 +175,6 @@ const formData = reactive({
   is_active: true,
 });
 
-// Fetch rooms from API
 const fetchRooms = async () => {
   loading.value = true;
   try {
@@ -192,7 +191,6 @@ const fetchRooms = async () => {
   }
 };
 
-// Fetch room types for dropdown
 const fetchRoomTypes = async () => {
   try {
     const response: any = await api.adminGetAllRoomTypes();
@@ -274,7 +272,6 @@ const handleSubmit = async () => {
     let response: any;
     
     if (editingRoom.value) {
-      // Update existing room
       response = await api.updateRoom(editingRoom.value.room_id, formData);
     } else {
       // Create new room
@@ -306,7 +303,6 @@ const closeModal = () => {
   });
 };
 
-// Fetch data on mount
 onMounted(async () => {
   await fetchRoomTypes();
   await fetchRooms();
